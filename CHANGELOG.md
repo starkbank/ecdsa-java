@@ -13,6 +13,14 @@ Given a version number MAJOR.MINOR.PATCH, increment:
 
 
 ## [Unreleased]
+### Added
+- secp384r1 (P-384) curve, signing and verifying with SHA-384 by default
+
+### Changed
+- A secp384r1 curve registered by the caller now signs and verifies with SHA-384 when no hash is given; pass SHA-256 explicitly to keep the previous default
+
+### Fixed
+- Compilation on Java 8 (`BigInteger.TWO` is Java 9+)
 
 ## [2.0.0] - 2026-04-30
 ### Fixed

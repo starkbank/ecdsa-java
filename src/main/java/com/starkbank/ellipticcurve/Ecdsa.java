@@ -4,6 +4,7 @@ import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Arrays;
 import java.util.Iterator;
 
 
@@ -49,18 +50,15 @@ public class Ecdsa {
     }
 
     /**
-     * Sign a message using the private key with SHA-256.
+     * Sign a message using the private key with the curve's default hash
+     * (SHA-384 for secp384r1, SHA-256 otherwise).
      *
      * @param message message
      * @param privateKey privateKey
      * @return Signature
      */
     public static Signature sign(String message, PrivateKey privateKey) {
-        try {
-            return sign(message, privateKey, MessageDigest.getInstance("SHA-256"));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Could not find SHA-256 message digest in provided java environment");
-        }
+        return sign(message, privateKey, defaultHash(privateKey.curve));
     }
 
     /**
@@ -102,7 +100,8 @@ public class Ecdsa {
     }
 
     /**
-     * Verify a signature against a message and public key with SHA-256.
+     * Verify a signature against a message and public key with the curve's default hash
+     * (SHA-384 for secp384r1, SHA-256 otherwise).
      *
      * @param message message
      * @param signature signature
@@ -110,10 +109,18 @@ public class Ecdsa {
      * @return boolean
      */
     public static boolean verify(String message, Signature signature, PublicKey publicKey) {
+        return verify(message, signature, publicKey, defaultHash(publicKey.curve));
+    }
+
+    private static MessageDigest defaultHash(Curve curve) {
+        String algorithm = "SHA-256";
+        if (Arrays.equals(curve.oid, Curve.secp384r1.oid)) {
+            algorithm = "SHA-384";
+        }
         try {
-            return verify(message, signature, publicKey, MessageDigest.getInstance("SHA-256"));
+            return MessageDigest.getInstance(algorithm);
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Could not find SHA-256 message digest in provided java environment");
+            throw new IllegalStateException("Could not find " + algorithm + " message digest in provided java environment");
         }
     }
 

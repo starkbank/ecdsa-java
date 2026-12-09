@@ -24,7 +24,7 @@ In pom.xml:
 <dependency>
     <groupId>com.starkbank</groupId>
     <artifactId>starkbank-ecdsa</artifactId>
-    <version>2.0.0</version>
+    <version>3.0.0</version>
 </dependency>
 ```
 
@@ -35,7 +35,15 @@ mvn clean install
 
 ### Curves
 
-We currently support `secp256k1` and `prime256v1` (P-256), but you can add more curves to the project. Just use `Curve.add()`.
+We currently support three curves, each with a default hash used when `Ecdsa.sign` and `Ecdsa.verify` are called without a `MessageDigest`; an explicit `MessageDigest` always wins:
+
+| Curve | Alias | Default hash |
+| ----- | ----- | ------------ |
+| `secp256k1` | | SHA-256 |
+| `prime256v1` (NIST P-256) | `Curve.p256` | SHA-256 |
+| `secp384r1` (NIST P-384) | `Curve.p384` | SHA-384 |
+
+You can add more curves to the project. Just use `Curve.add()`.
 
 ### Speed
 
@@ -45,7 +53,7 @@ We ran a test on JDK 21.0.10 on a MAC Pro. The libraries were run 100 times and 
 | ------------------ |:-------------:| -------:|
 | starkbank-ecdsa    |     0.8ms     |  1.3ms  |
 
-Performance is driven by Jacobian coordinates, a branch-balanced Montgomery ladder for variable-base scalar multiplication, a precomputed affine table of powers-of-two multiples of the generator (`[G, 2G, 4G, ..., 2^n*G]`) combined with a width-2 NAF of the scalar to eliminate doublings during signing, a mixed affine+Jacobian addition fast path, curve-specific shortcuts in point doubling (A=0 for secp256k1, A=-3 for prime256v1), the secp256k1 GLV endomorphism to split 256-bit scalars into two ~128-bit halves for a 4-scalar simultaneous multi-exponentiation during verification, Shamir's trick with Joint Sparse Form as the fallback path for curves without an efficient endomorphism, and the extended Euclidean algorithm for modular inversion.
+Performance is driven by Jacobian coordinates, a branch-balanced Montgomery ladder for variable-base scalar multiplication, a precomputed affine table of powers-of-two multiples of the generator (`[G, 2G, 4G, ..., 2^n*G]`) combined with a width-2 NAF of the scalar to eliminate doublings during signing, a mixed affine+Jacobian addition fast path, curve-specific shortcuts in point doubling (A=0 for secp256k1, A=-3 for prime256v1 and secp384r1), the secp256k1 GLV endomorphism to split 256-bit scalars into two ~128-bit halves for a 4-scalar simultaneous multi-exponentiation during verification, Shamir's trick with Joint Sparse Form as the fallback path for curves without an efficient endomorphism, and the extended Euclidean algorithm for modular inversion.
 
 ### Sample Code
 
@@ -56,10 +64,11 @@ import com.starkbank.ellipticcurve.PrivateKey;
 import com.starkbank.ellipticcurve.PublicKey;
 import com.starkbank.ellipticcurve.Signature;
 import com.starkbank.ellipticcurve.Ecdsa;
+import com.starkbank.ellipticcurve.utils.File;
 
 
-// Generate privateKey from PEM string
-PrivateKey privateKey = PrivateKey.fromPem("-----BEGIN EC PRIVATE KEY-----\n...\n-----END EC PRIVATE KEY-----");
+// Read the private key you registered with Stark Bank from its PEM file
+PrivateKey privateKey = PrivateKey.fromPem(File.read("privateKey.pem"));
 
 String message = "{\"transfers\": [{\"amount\": 100000000}]}";
 

@@ -64,10 +64,11 @@ import com.starkbank.ellipticcurve.PrivateKey;
 import com.starkbank.ellipticcurve.PublicKey;
 import com.starkbank.ellipticcurve.Signature;
 import com.starkbank.ellipticcurve.Ecdsa;
+import com.starkbank.ellipticcurve.utils.File;
 
 
-// Generate privateKey from PEM string
-PrivateKey privateKey = PrivateKey.fromPem("-----BEGIN EC PRIVATE KEY-----\n...\n-----END EC PRIVATE KEY-----");
+// Read the private key you registered with Stark Bank from its PEM file
+PrivateKey privateKey = PrivateKey.fromPem(File.read("privateKey.pem"));
 
 String message = "{\"transfers\": [{\"amount\": 100000000}]}";
 

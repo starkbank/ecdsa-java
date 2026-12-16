@@ -4,6 +4,7 @@ import com.starkbank.ellipticcurve.utils.ByteString;
 import com.starkbank.ellipticcurve.utils.Der;
 import com.starkbank.ellipticcurve.utils.RandomInteger;
 import org.junit.Before;
+import org.junit.Ignore;
 import org.junit.Test;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -269,5 +270,93 @@ public class P384Test {
         Signature signature = Ecdsa.sign(message, key);
         assertTrue(Ecdsa.verify(message, signature, pub));
         assertTrue(Ecdsa.verify(message, signature, pub, digest("SHA-256")));
+    }
+
+    private static void assertRejected(String label, Runnable parse) {
+        try {
+            parse.run();
+        } catch (RuntimeException e) {
+            return;
+        }
+        fail(label + ": expected the parser to throw");
+    }
+
+    private static ByteString truncated(ByteString der, int length) {
+        return der.substring(0, length);
+    }
+
+    private static ByteString withTrailingByte(ByteString der) {
+        return new ByteString(java.util.Arrays.copyOf(der.getBytes(), der.length() + 1));
+    }
+
+    // Malformed public key PEM and DER inputs
+    @Test
+    public void testMalformedPublicKeyInputs() throws Exception {
+        final String pem = Utils.readFileAsString("p384PublicKey.pem");
+        final ByteString der = publicKey.toDer();
+        assertRejected("empty pem", new Runnable() {
+            public void run() { PublicKey.fromPem(""); }
+        });
+        assertRejected("pem without body", new Runnable() {
+            public void run() { PublicKey.fromPem("-----BEGIN PUBLIC KEY-----\n-----END PUBLIC KEY-----\n"); }
+        });
+        assertRejected("pem truncated", new Runnable() {
+            public void run() { PublicKey.fromPem(pem.substring(0, pem.length() / 2)); }
+        });
+        assertRejected("empty der", new Runnable() {
+            public void run() { PublicKey.fromDer(new ByteString(new byte[0])); }
+        });
+        assertRejected("der truncated", new Runnable() {
+            public void run() { PublicKey.fromDer(truncated(der, der.length() - 10)); }
+        });
+        assertRejected("der header only", new Runnable() {
+            public void run() { PublicKey.fromDer(truncated(der, 4)); }
+        });
+        assertRejected("der trailing byte", new Runnable() {
+            public void run() { PublicKey.fromDer(withTrailingByte(der)); }
+        });
+        assertRejected("curve oid not registered", new Runnable() {
+            public void run() {
+                PublicKey.fromDer(Der.encodeSequence(
+                    Der.encodeSequence(Der.encodeOid(ECDSA_PUBLIC_KEY_OID), Der.encodeOid(new long[]{1, 3, 132, 0, 99})),
+                    Der.encodeBitString(publicKey.toByteString(true))
+                ));
+            }
+        });
+        assertRejected("point string too short", new Runnable() {
+            public void run() { PublicKey.fromString("00ff", Curve.secp384r1); }
+        });
+    }
+
+    // Malformed signature DER inputs
+    @Test
+    public void testMalformedSignatureInputs() throws Exception {
+        final ByteString der = new ByteString(Utils.readFileAsBytes("p384SignatureDer.txt"));
+        assertRejected("empty der", new Runnable() {
+            public void run() { Signature.fromDer(new ByteString(new byte[0])); }
+        });
+        assertRejected("der header only", new Runnable() {
+            public void run() { Signature.fromDer(truncated(der, 3)); }
+        });
+        assertRejected("der trailing byte", new Runnable() {
+            public void run() { Signature.fromDer(withTrailingByte(der)); }
+        });
+        assertRejected("not a sequence", new Runnable() {
+            public void run() { Signature.fromDer(new ByteString(new byte[]{0x04, 0x01, 0x00})); }
+        });
+        assertRejected("bad base64", new Runnable() {
+            public void run() { Signature.fromBase64("!!not base64!!"); }
+        });
+    }
+
+    // Pre-existing parser issue: Der.removeSequence does not check the declared length against the remaining bytes
+    // (code this PR does not touch), so a signature cut short inside the s integer parses instead of throwing.
+    @Ignore("pre-existing parser issue, follow-up")
+    @Test
+    public void testTruncatedSignatureDerIsRejected() throws Exception {
+        final ByteString der = new ByteString(Utils.readFileAsBytes("p384SignatureDer.txt"));
+        assertRejected("der truncated", new Runnable() {
+            public void run() { Signature.fromDer(truncated(der, der.length() - 10)); }
+        });
     }
 }

@@ -8,6 +8,12 @@ version '2.0.0'
 sourceCompatibility = 1.8
 targetCompatibility = 1.8
 
+if (JavaVersion.current().isJava9Compatible()) {
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 8
+    }
+}
+
 repositories {
     mavenCentral()
 }
